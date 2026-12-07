@@ -1,0 +1,40 @@
+name: Windows Server 2025 Setup
+
+on:
+  workflow_dispatch:
+    inputs:
+      os_version:
+        description: "Windows Server Version"
+        required: true
+        type: choice
+        default: "windows-2025"
+        options:
+          - windows-2025
+          - windows-2022
+      username:
+        description: "Username"
+        required: true
+        default: "J"
+      password:
+        description: "Password"
+        required: true
+        default: "Pass@123456"
+
+jobs:
+  windows-2025-vm:
+    runs-on: ${{ inputs.os_version }}
+    steps:
+      - name: Configure User and RDP
+        shell: powershell
+        run: |
+          $user = "${{ inputs.username }}"
+          $pass = ConvertTo-SecureString "${{ inputs.password }}" -AsPlainText -Force
+          if (-not (Get-LocalUser -Name $user -ErrorAction SilentlyContinue)) {
+            New-LocalUser -Name $user -Password $pass -FullName $user -PasswordNeverExpires
+          } else {
+            Set-LocalUser -Name $user -Password $pass
+          }
+          Add-LocalGroupMember -Group "Administrators" -Member $user -ErrorAction SilentlyContinue
+          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -name "fDenyTSConnections" -value 0
+          Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+          Write-Host "Server (${{ inputs.os_version }}) and user $user are ready."
